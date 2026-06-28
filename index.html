@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>莊子逸 健康指標監測</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f9; --panel:#ffffff; --panel2:#f8fafc;
+    --ink:#1c2733; --muted:#647285; --line:#dfe5ec;
+    --accent:#0d9488;
+    --red:#e53935; --orange:#fb8c00; --yellow:#fdd835;
+    --green:#43a047; --blue:#1e88e5;
+    --red-bg:rgba(229,57,53,.9); --orange-bg:rgba(251,140,0,.9);
+    --yellow-bg:rgba(253,216,53,.92); --green-bg:rgba(67,160,71,.9);
+    --blue-bg:rgba(30,136,229,.9);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    line-height:1.5;padding:24px 16px 90px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:8px}
+  h1{font-size:26px;font-weight:800;margin:0 0 6px;letter-spacing:.5px}
+  .meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+  .meta input[type=date]{background:var(--panel2);border:1px solid var(--line);
+    color:var(--ink);border-radius:6px;padding:4px 8px;font-size:14px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 24px;font-size:12px}
+  .legend span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+  .dot{width:14px;height:14px;border-radius:3px;display:inline-block}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:18px 18px 8px;margin-bottom:18px;box-shadow:0 1px 3px rgba(20,40,60,.04)}
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .sec-head h2{font-size:17px;margin:0;font-weight:700}
+  .sec-head .freq{font-size:12px;color:var(--accent);border:1px solid var(--accent);
+    padding:2px 8px;border-radius:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+  .field .unit{color:#9aa7b5;font-size:11px}
+  .field input, .report-select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);font-size:15px;font-weight:600;
+    transition:background .2s,color .2s,border-color .2s}
+  .field input:focus, .report-select:focus{outline:none;border-color:var(--accent)}
+  .sleep-row{display:flex;gap:6px;align-items:center}
+  .sleep-row input{width:70px}
+  .sleep-row .lbl{font-size:13px;color:var(--muted)}
+  .sleep-row .mins{font-size:12px;color:var(--accent);font-weight:700;margin-left:4px}
+  input.zone-red{background:var(--red-bg);color:#fff;border-color:transparent}
+  input.zone-orange{background:var(--orange-bg);color:#fff;border-color:transparent}
+  input.zone-yellow{background:var(--yellow-bg);color:#1c2733;border-color:transparent}
+  input.zone-green{background:var(--green-bg);color:#fff;border-color:transparent}
+  input.zone-blue{background:var(--blue-bg);color:#fff;border-color:transparent}
+  .derived input{cursor:not-allowed;opacity:.95}
+  .note{font-size:12px;color:#9aa7b5;padding:0 2px 6px}
+  .bar{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);
+    padding:12px 16px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:100}
+  .bar #editingTag{font-size:13px;color:var(--orange);font-weight:700}
+  button{font-family:inherit;font-size:14px;font-weight:700;padding:10px 22px;border-radius:8px;
+    border:none;cursor:pointer}
+  .save{background:var(--accent);color:#fff}
+  .view-report{background:#1e88e5;color:#fff}
+  .cancel{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+  .records table{width:100%;border-collapse:collapse;font-size:13px}
+  .records th,.records td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .records th{color:var(--muted);font-weight:600;font-size:12px}
+  .records .act button{padding:5px 12px;font-size:12px;margin-right:6px}
+  .edit-b{background:#e8f3ff;color:#1565c0}
+  .del-b{background:#ffebee;color:#c62828}
+  .scroll{overflow-x:auto}
+  .empty{color:#9aa7b5;font-size:13px;padding:8px 2px}
+
+  /* 報表彈出視窗樣式 */
+  .modal {display:none; position:fixed; top:0; left:0; width:100%; height:100%; 
+    background:rgba(0,0,0,0.5); z-index:200; justify-content:center; align-items:center; padding:16px;}
+  .modal-content {background:var(--panel); border-radius:12px; width:100%; max-width:800px; 
+    max-height:90vh; overflow-y:auto; padding:24px; box-shadow:0 4px 20px rgba(0,0,0,0.15); position:relative;}
+  .close-modal {position:absolute; top:16px; right:20px; font-size:24px; cursor:pointer; color:var(--muted); font-weight:bold;}
+  .chart-container {margin-top:20px; position:relative; height:350px; width:100%;}
+  @media(max-width:520px){body{padding:16px 10px 90px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>莊子逸 健康指標監測</h1>
+    <div class="meta">
+      <span>身高 171 cm</span><span>生日 1991/07/20</span><span>男性</span>
+      <span>紀錄日期 <input type="date" id="recDate"></span>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span><i class="dot" style="background:var(--red)"></i>紅色</span>
+    <span><i class="dot" style="background:var(--orange)"></i>橙色</span>
+    <span><i class="dot" style="background:var(--yellow)"></i>黃色</span>
+    <span><i class="dot" style="background:var(--green)"></i>綠色</span>
+    <span><i class="dot" style="background:var(--blue)"></i>藍色</span>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>第一部分 每日監測</h2><span class="freq">每日</span></div>
+    <div class="grid">
+      <div class="field"><label>體重 <span class="unit">kg</span></label><input type="number" step="0.1" id="weight" data-metric="weight"></div>
+      <div class="field"><label>腰圍 <span class="unit">cm</span></label><input type="number" step="0.1" id="waist" data-metric="waist"></div>
+      <div class="field"><label>收縮壓 SBP <span class="unit">mmHg</span></label><input type="number" id="sbp" data-metric="sbp"></div>
+      <div class="field"><label>睡眠時間</label>
+        <div class="sleep-row">
+          <input type="number" id="sleepH" min="0" max="24" placeholder="時"><span class="lbl">時</span>
+          <input type="number" id="sleepM" min="0" max="59" placeholder="分"><span class="lbl">分</span>
+          <span class="mins" id="sleepMins"></span>
+        </div>
+      </div>
+      <div class="field derived"><label>BMI <span class="unit">自動計算</span></label><input type="text" id="bmi" data-metric="bmi" readonly></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>第二部分 每月監測</h2><span class="freq">每月</span></div>
+    <div class="grid">
+      <div class="field"><label>12 分鐘跑步距離 <span class="unit">m</span></label><input type="number" id="cooper"></div>
+      <div class="field derived"><label>VO₂ max <span class="unit">自動計算</span></label><input type="text" id="vo2" readonly></div>
+      <div class="field"><label>體脂率 <span class="unit">%</span></label><input type="number" step="0.1" id="bodyfat"></div>
+      <div class="field"><label>骨骼肌重 <span class="unit">kg</span></label><input type="number" step="0.1" id="skmuscle"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>第三部分 每季測量</h2><span class="freq">每三個月</span></div>
+    <div class="grid">
+      <div class="field"><label>空腹血糖 <span class="unit">mg/dL</span></label><input type="number" id="fpg" data-metric="fpg"></div>
+      <div class="field"><label>TG <span class="unit">mg/dL</span></label><input type="number" id="tg" data-metric="tg"></div>
+      <div class="field"><label>LDL <span class="unit">mg/dL</span></label><input type="number" id="ldl" data-metric="ldl"></div>
+      <div class="field"><label>HDL <span class="unit">mg/dL</span></label><input type="number" id="hdl" data-metric="hdl"></div>
+      <div class="field"><label>ALT/AST <span class="unit">U/L</span></label><input type="number" id="altast" data-metric="altast"></div>
+      <div class="field"><label>eGFR <span class="unit">mL/min/1.73m²</span></label><input type="number" id="egfr" data-metric="egfr"></div>
+      <div class="field"><label>Hb <span class="unit">g/dL</span></label><input type="number" step="0.1" id="hb" data-metric="hb"></div>
+      <div class="field"><label>hs-CRP <span class="unit">mg/L</span></label><input type="number" step="0.1" id="hscrp" data-metric="hscrp"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>第四部分 每年一次</h2><span class="freq">每年</span></div>
+    <p class="note">日期紀錄即可，不做數值分級。</p>
+    <div class="grid">
+      <div class="field"><label>眼科檢查日期</label><input type="date" id="eye"></div>
+      <div class="field"><label>口腔檢查日期</label><input type="date" id="dental"></div>
+    </div>
+  </section>
+
+  <section class="records">
+    <div class="sec-head"><h2>歷史紀錄</h2><span class="freq" id="cloudStatus">連線中…</span></div>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th>紀錄日期</th><th>儲存時間</th><th>體重</th><th>BMI</th><th>SBP</th><th>睡眠(分)</th><th>操作</th>
+      </tr></thead>
+      <tbody id="recBody"></tbody>
+    </table></div>
+    <div class="empty" id="emptyMsg" style="display:none">尚無雲端紀錄。</div>
+  </section>
+</div>
+
+<div class="modal" id="reportModal">
+  <div class="modal-content">
+    <span class="close-modal" id="closeModalBtn">&times;</span>
+    <h2 style="margin-top:0;">健康指標趨勢報表</h2>
+    <div style="margin-bottom: 15px;">
+      <label for="metricSelect" style="font-size: 14px; color: var(--muted); display:block; margin-bottom:5px;">請選擇檢視項目：</label>
+      <select id="metricSelect" class="report-select">
+        <option value="weight">體重 (kg)</option>
+        <option value="bmi">BMI</option>
+        <option value="waist">腰圍 (cm)</option>
+        <option value="sbp">收縮壓 SBP (mmHg)</option>
+        <option value="sleepMinutes">睡眠時間 (分鐘)</option>
+        <option value="cooper">12分鐘跑步距離 (m)</option>
+        <option value="bodyfat">體脂率 (%)</option>
+        <option value="skmuscle">骨骼肌重 (kg)</option>
+        <option value="fpg">空腹血糖 (mg/dL)</option>
+        <option value="tg">TG (mg/dL)</option>
+        <option value="ldl">LDL (mg/dL)</option>
+        <option value="hdl">HDL (mg/dL)</option>
+        <option value="altast">ALT/AST (U/L)</option>
+        <option value="egfr">eGFR</option>
+        <option value="hb">Hb (g/dL)</option>
+        <option value="hscrp">hs-CRP (mg/L)</option>
+      </select>
+    </div>
+    <div class="chart-container">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="bar">
+  <span id="editingTag" style="display:none">編輯中</span>
+  <button class="view-report" id="viewReportBtn">檢視報表</button>
+  <button class="save" id="saveBtn">儲存到雲端</button>
+  <button class="cancel" id="cancelBtn" style="display:none">取消編輯</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB0mVp2cUMeN5q9_EBuGrKLiGW5bPEii1o",
+  authDomain: "health-monitor-1e9cf.firebaseapp.com",
+  projectId: "health-monitor-1e9cf",
+  storageBucket: "health-monitor-1e9cf.firebasestorage.app",
+  messagingSenderId: "706098976433",
+  appId: "1:706098976433:web:cb70863a2ba3071b52f490"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const COL = collection(db, "records");
+
+const HEIGHT_M = 1.71;
+const Z = {
+  weight: v => v>=87.7?'red': v>=79?'orange': v>=70.2?'yellow': v>=54.1?'green': v<=54?'blue':null,
+  waist:  v => v>=90?'red': 'green',
+  bmi:    v => v>=30?'red': v>=27?'orange': v>=24.1?'yellow': v>=18.5?'green': 'blue',
+  sbp:    v => v>=140?'red': v>=130?'orange': v>=120?'yellow': 'green',
+  fpg:    v => v>=126?'red': v>=100?'yellow': 'green',
+  tg:     v => v>=500?'red': v>=200?'orange': v>=150?'yellow': 'green',
+  ldl:    v => v>=160?'red': v>=130?'orange': v>=100?'yellow': 'green',
+  hdl:    v => v<40?'red': 'green',
+  altast: v => v>40?'red': 'green',
+  egfr:   v => v>=90?'green': v>=60?'yellow': v>=45?'orange': 'red',
+  hb:     v => v<13?'red': 'green',
+  hscrp:  v => v>=3?'red': v>=1?'yellow': 'green',
+};
+const ZONE_CLASSES = ['zone-red','zone-orange','zone-yellow','zone-green','zone-blue'];
+function applyZone(el, metric){
+  el.classList.remove(...ZONE_CLASSES);
+  const raw = el.value.trim();
+  if(raw==='' || !Z[metric]) return;
+  const v = parseFloat(raw); if(isNaN(v)) return;
+  const zone = Z[metric](v);
+  if(zone) el.classList.add('zone-'+zone);
+}
+const $ = id => document.getElementById(id);
+
+function calcBMI(){
+  const w = parseFloat($('weight').value), el=$('bmi');
+  el.value = (!isNaN(w)&&w>0) ? (w/(HEIGHT_M*HEIGHT_M)).toFixed(1) : '';
+  applyZone(el,'bmi');
+}
+function calcVO2(){
+  const d = parseFloat($('cooper').value), el=$('vo2');
+  el.value = (!isNaN(d)&&d>0) ? ((d-504.9)/44.73).toFixed(1)+' mL/kg/min' : '';
+}
+function sleepMinutes(){
+  const h = parseInt($('sleepH').value)||0, m = parseInt($('sleepM').value)||0;
+  const total = h*60+m;
+  const has = $('sleepH').value!==''||$('sleepM').value!=='';
+  $('sleepMins').textContent = has ? '= '+total+' 分' : '';
+  return has ? total : '';
+}
+
+document.querySelectorAll('input[data-metric]').forEach(el=>{
+  el.addEventListener('input',()=>applyZone(el, el.dataset.metric));
+});
+$('weight').addEventListener('input',calcBMI);
+$('cooper').addEventListener('input',calcVO2);
+$('sleepH').addEventListener('input',sleepMinutes);
+$('sleepM').addEventListener('input',sleepMinutes);
+
+const FIELD_IDS = ['recDate','weight','waist','sbp','sleepH','sleepM','cooper','bodyfat','skmuscle',
+  'fpg','tg','ldl','hdl','altast','egfr','hb','hscrp','eye','dental'];
+
+function collectData(){
+  const d={};
+  FIELD_IDS.forEach(id=>d[id]=$(id).value);
+  d.sleepMinutes = sleepMinutes();
+  d.bmi = $('bmi').value;
+  d.vo2 = $('vo2').value;
+  return d;
+}
+function fillForm(d){
+  FIELD_IDS.forEach(id=>{ $(id).value = d[id]!==undefined ? d[id] : ''; });
+  calcBMI(); calcVO2(); sleepMinutes();
+  document.querySelectorAll('input[data-metric]').forEach(el=>applyZone(el,el.dataset.metric));
+}
+function clearForm(){
+  FIELD_IDS.forEach(id=>$(id).value='');
+  $('bmi').value=''; $('vo2').value=''; $('sleepMins').textContent='';
+  document.querySelectorAll('input').forEach(el=>el.classList.remove(...ZONE_CLASSES));
+}
+
+let editingId = null;
+function setEditing(id){
+  editingId = id;
+  $('editingTag').style.display = id?'inline':'none';
+  $('cancelBtn').style.display = id?'inline':'none';
+  $('saveBtn').textContent = id?'更新紀錄':'儲存到雲端';
+}
+
+async function saveRecord(){
+  const btn=$('saveBtn'); btn.disabled=true;
+  const data = collectData();
+  try{
+    if(editingId){
+      data.updatedAt = serverTimestamp();
+      await updateDoc(doc(db,'records',editingId), data);
+    }else{
+      data.createdAt = serverTimestamp();
+      await addDoc(COL, data);
+    }
+    setEditing(null); clearForm();
+    await loadRecords();
+    btn.textContent='已儲存 ✓'; setTimeout(()=>btn.textContent='儲存到雲端',1500);
+  }catch(e){ alert('儲存失敗：'+e.message); }
+  btn.disabled=false;
+}
+
+function fmtTime(ts){
+  if(!ts) return '—';
+  if (typeof ts.toDate === 'function') {
+    const dt = ts.toDate();
+    return dt.toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  }
+  return '—';
+}
+
+let cache = [];
+async function loadRecords(){
+  const status=$('cloudStatus');
+  try{
+    const snap = await getDocs(query(COL, orderBy('createdAt','desc')));
+    cache = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderRecords();
+    status.textContent='雲端已連線';
+  }catch(e){
+    try{ const s=await getDocs(COL); cache=s.docs.map(d=>({id:d.id,...d.data()})); renderRecords(); status.textContent='雲端已連線'; }
+    catch(_){ status.textContent='讀取失敗'; }
+  }
+}
+function renderRecords(){
+  const body=$('recBody'); body.innerHTML='';
+  $('emptyMsg').style.display = cache.length? 'none':'block';
+  cache.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${r.recDate||'—'}</td><td>${fmtTime(r.updatedAt||r.createdAt)}</td>`+
+      `<td>${r.weight||'—'}</td><td>${r.bmi||'—'}</td><td>${r.sbp||'—'}</td><td>${r.sleepMinutes||'—'}</td>`+
+      `<td class="act"><button class="edit-b">編輯</button><button class="del-b">刪除</button></td>`;
+    tr.querySelector('.edit-b').onclick=()=>{ fillForm(r); setEditing(r.id); window.scrollTo({top:0,behavior:'smooth'}); };
+    tr.querySelector('.del-b').onclick=async()=>{
+      if(!confirm('確定刪除此筆紀錄？')) return;
+      await deleteDoc(doc(db,'records',r.id)); await loadRecords();
+      if(editingId===r.id){ setEditing(null); clearForm(); }
+    };
+    body.appendChild(tr);
+  });
+}
+
+/* 報表與圖表邏輯 */
+let trendChart = null;
+
+function openReportModal() {
+  $('reportModal').style.display = 'flex';
+  updateChart();
+}
+
+function closeReportModal() {
+  $('reportModal').style.display = 'none';
+}
+
+function updateChart() {
+  const selectedMetric = $('metricSelect').value;
+  const selectEl = $('metricSelect');
+  const labelName = selectEl.options[selectEl.selectedIndex].text;
+
+  // 過濾出有該數值的紀錄，並依照「紀錄日期 (recDate)」由舊到新排序（適合時間軸趨勢）
+  const validRecords = cache
+    .filter(r => r.recDate && r[selectedMetric] !== undefined && r[selectedMetric] !== '')
+    .map(r => ({
+      date: r.recDate,
+      value: parseFloat(r[selectedMetric])
+    }))
+    .filter(r => !isNaN(r.value))
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  const labels = validRecords.map(r => r.date);
+  const dataValues = validRecords.map(r => r.value);
+
+  const ctx = $('trendChart').getContext('2d');
+
+  if (trendChart) {
+    trendChart.destroy(); // 銷毀舊圖表以利重新繪製
+  }
+
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: labelName,
+        data: dataValues,
+        borderColor: '#0d9488',
+        backgroundColor: 'rgba(13, 148, 136, 0.1)',
+        borderWidth: 3,
+        pointBackgroundColor: '#0d9488',
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.2, // 曲線平滑度
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          title: { display: true, text: '紀錄日期', color: '#647285', font: { weight: 'bold' } },
+          grid: { color: '#dfe5ec' }
+        },
+        y: {
+          title: { display: true, text: '數值', color: '#647285', font: { weight: 'bold' } },
+          grid: { color: '#dfe5ec' }
+        }
+      },
+      plugins: {
+        legend: { display: true, position: 'top' }
+      }
+    }
+  });
+}
+
+$('saveBtn').addEventListener('click',saveRecord);
+$('cancelBtn').addEventListener('click',()=>{ setEditing(null); clearForm(); });
+$('viewReportBtn').addEventListener('click', openReportModal);
+$('closeModalBtn').addEventListener('click', closeReportModal);
+$('metricSelect').addEventListener('change', updateChart);
+
+// 點擊 Modal 背景關閉
+window.addEventListener('click', (e) => {
+  if (e.target === $('reportModal')) closeReportModal();
+});
+
+loadRecords();
+</script>
+</body>
+</html>
