@@ -140,6 +140,7 @@
     <div class="grid">
       <div class="field"><label>體重 <span class="unit">kg</span></label><input type="number" step="0.1" id="weight" data-metric="weight"></div>
       <div class="field"><label>腰圍 <span class="unit">cm</span></label><input type="number" step="0.1" id="waist" data-metric="waist"></div>
+      <div class="field"><label>腰圍 <span class="unit">英寸 in</span></label><input type="number" step="0.1" id="waistIn"></div>
       <div class="field"><label>收縮壓 SBP <span class="unit">mmHg</span></label><input type="number" id="sbp" data-metric="sbp"></div>
       <div class="field"><label>睡眠時間</label>
         <div class="sleep-row">
@@ -277,6 +278,22 @@ function calcVO2(){
   const d = parseFloat($('cooper').value), el=$('vo2');
   el.value = (!isNaN(d)&&d>0) ? ((d-504.9)/44.73).toFixed(1)+' mL/kg/min' : '';
 }
+function mirrorWaistZone(){
+  $('waistIn').classList.remove(...ZONE_CLASSES);
+  const zoneClass = [...$('waist').classList].find(c=>c.startsWith('zone-'));
+  if(zoneClass) $('waistIn').classList.add(zoneClass);
+}
+function syncWaist(source){
+  if(source==='cm'){
+    const cm = parseFloat($('waist').value);
+    $('waistIn').value = !isNaN(cm) ? (cm/2.54).toFixed(1) : '';
+  }else{
+    const inch = parseFloat($('waistIn').value);
+    $('waist').value = !isNaN(inch) ? (inch*2.54).toFixed(1) : '';
+  }
+  applyZone($('waist'),'waist');
+  mirrorWaistZone();
+}
 function sleepMinutes(){
   const h = parseInt($('sleepH').value)||0, m = parseInt($('sleepM').value)||0;
   const total = h*60+m;
@@ -297,11 +314,13 @@ document.querySelectorAll('input[data-metric]').forEach(el=>{
   el.addEventListener('input',()=>applyZone(el, el.dataset.metric));
 });
 $('weight').addEventListener('input',calcBMI);
+$('waist').addEventListener('input',()=>syncWaist('cm'));
+$('waistIn').addEventListener('input',()=>syncWaist('in'));
 $('cooper').addEventListener('input',calcVO2);
 $('sleepH').addEventListener('input',sleepMinutes);
 $('sleepM').addEventListener('input',sleepMinutes);
 
-const FIELD_IDS = ['recDate','weight','waist','sbp','sleepH','sleepM','cooper','bodyfat','skmuscle',
+const FIELD_IDS = ['recDate','weight','waist','waistIn','sbp','sleepH','sleepM','cooper','bodyfat','skmuscle',
   'fpg','tg','ldl','hdl','altast','egfr','hb','hscrp','eye','dental'];
 
 function collectData(){
@@ -316,6 +335,7 @@ function fillForm(d){
   FIELD_IDS.forEach(id=>{ $(id).value = d[id]!==undefined ? d[id] : ''; });
   calcBMI(); calcVO2(); sleepMinutes();
   document.querySelectorAll('input[data-metric]').forEach(el=>applyZone(el,el.dataset.metric));
+  syncWaist('cm');
 }
 // 清空表單，但保留（或指定）紀錄日期
 function clearFormKeepDate(dateStr){
