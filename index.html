@@ -49,6 +49,10 @@
   input.zone-green{background:var(--green-bg);color:#fff;border-color:transparent}
   input.zone-blue{background:var(--blue-bg);color:#fff;border-color:transparent}
   .derived input{cursor:not-allowed;opacity:.95}
+  .link-btn{display:flex;align-items:center;justify-content:center;width:100%;padding:9px 10px;
+    border-radius:8px;background:var(--accent);color:#fff;font-size:15px;font-weight:700;
+    text-decoration:none;box-sizing:border-box;transition:filter .15s}
+  .link-btn:hover{filter:brightness(1.08)}
   .note{font-size:12px;color:#9aa7b5;padding:0 2px 6px}
   .bar{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);
     padding:12px 16px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:100}
@@ -150,6 +154,10 @@
         </div>
       </div>
       <div class="field derived"><label>BMI <span class="unit">自動計算</span></label><input type="text" id="bmi" data-metric="bmi" readonly></div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <a href="https://international9901149-hash.github.io/Health_Promotion/" target="_blank" rel="noopener" class="link-btn">健康促進表</a>
+      </div>
     </div>
   </section>
 
