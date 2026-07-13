@@ -43,6 +43,9 @@
   .sleep-row input{width:70px}
   .sleep-row .lbl{font-size:13px;color:var(--muted)}
   .sleep-row .mins{font-size:12px;color:var(--accent);font-weight:700;margin-left:4px}
+  .bp-row{display:flex;gap:6px;align-items:center}
+  .bp-row input{width:76px}
+  .bp-row .sep{font-size:16px;color:var(--muted);font-weight:700}
   input.zone-red{background:var(--red-bg);color:#fff;border-color:transparent}
   input.zone-orange{background:var(--orange-bg);color:#fff;border-color:transparent}
   input.zone-yellow{background:var(--yellow-bg);color:#1c2733;border-color:transparent}
@@ -143,9 +146,13 @@
     <div class="sec-head"><h2>第一部分 每日監測</h2><span class="freq">每日</span></div>
     <div class="grid">
       <div class="field"><label>體重 <span class="unit">kg</span></label><input type="number" step="0.1" id="weight" data-metric="weight"></div>
-      <div class="field"><label>腰圍 <span class="unit">cm</span></label><input type="number" step="0.1" id="waist" data-metric="waist"></div>
       <div class="field"><label>腰圍 <span class="unit">英寸 in</span></label><input type="number" step="0.1" id="waistIn"></div>
-      <div class="field"><label>收縮壓 SBP <span class="unit">mmHg</span></label><input type="number" id="sbp" data-metric="sbp"></div>
+      <div class="field"><label>腰圍 <span class="unit">cm</span></label><input type="number" step="0.1" id="waist" data-metric="waist"></div>
+      <div class="field"><label>血壓 SBP/DBP <span class="unit">mmHg</span></label>
+        <div class="bp-row">
+          <input type="number" id="sbp" data-metric="sbp" placeholder="收縮"><span class="sep">/</span><input type="number" id="dbp" placeholder="舒張">
+        </div>
+      </div>
       <div class="field"><label>睡眠時間</label>
         <div class="sleep-row">
           <input type="number" id="sleepH" min="0" max="24" placeholder="時"><span class="lbl">時</span>
@@ -206,6 +213,7 @@
         <option value="bmi">BMI</option>
         <option value="waist">腰圍 (cm)</option>
         <option value="sbp">收縮壓 SBP (mmHg)</option>
+        <option value="dbp">舒張壓 DBP (mmHg)</option>
         <option value="sleepMinutes">睡眠時間 (分鐘)</option>
         <option value="cooper">12分鐘跑步距離 (m)</option>
         <option value="bodyfat">體脂率 (%)</option>
@@ -328,7 +336,7 @@ $('cooper').addEventListener('input',calcVO2);
 $('sleepH').addEventListener('input',sleepMinutes);
 $('sleepM').addEventListener('input',sleepMinutes);
 
-const FIELD_IDS = ['recDate','weight','waist','waistIn','sbp','sleepH','sleepM','cooper','bodyfat','skmuscle',
+const FIELD_IDS = ['recDate','weight','waist','waistIn','sbp','dbp','sleepH','sleepM','cooper','bodyfat','skmuscle',
   'fpg','tg','ldl','hdl','altast','egfr','hb','hscrp','eye','dental'];
 
 function collectData(){
@@ -421,7 +429,7 @@ function recordsByDate(){
   return map;
 }
 
-const DAILY_FIELDS = ['weight','waist','sbp','sleepMinutes'];
+const DAILY_FIELDS = ['weight','waist','sbp','dbp','sleepMinutes'];
 const MONTHLY_FIELDS = ['cooper','bodyfat','skmuscle'];
 const QUARTERLY_FIELDS = ['fpg','tg','ldl','hdl','altast','egfr','hb','hscrp'];
 const CAT_GREEN = 'rgba(67,160,71,.28)';
