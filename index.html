@@ -17,6 +17,22 @@
     --blue-bg:rgba(30,136,229,.9);
   }
   *{box-sizing:border-box}
+  #authGate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+    justify-content:center;flex-direction:column;gap:16px;z-index:999;padding:24px;text-align:center}
+  #authGate.hidden{display:none}
+  #authGate h2{font-size:20px;color:var(--ink)}
+  #authGate p{color:var(--muted);font-size:14px;max-width:320px}
+  #googleLoginBtn{display:flex;align-items:center;gap:10px;padding:10px 20px;
+    background:#fff;border:1px solid var(--line);border-radius:10px;font-size:15px;
+    cursor:pointer;color:var(--ink)}
+  #googleLoginBtn:hover{background:var(--panel2)}
+  #authError{color:var(--red);font-size:13px;min-height:1.2em}
+  .wrap.hidden{display:none}
+  .userbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;
+    font-size:13px;color:var(--muted);margin-bottom:8px}
+  .userbar button{border:1px solid var(--line);background:#fff;border-radius:8px;
+    padding:4px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+  .userbar button:hover{background:var(--panel2)}
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
     line-height:1.5;padding:24px 16px 90px}
@@ -109,7 +125,19 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<div id="authGate">
+  <h2>健康指標監測</h2>
+  <p>此網站僅限擁有者本人使用，請使用您的 Google 帳號登入以繼續。</p>
+  <button id="googleLoginBtn">使用 Google 帳號登入</button>
+  <div id="authError"></div>
+</div>
+
+<div class="wrap hidden" id="mainWrap">
+  <div class="userbar" id="userBar" style="display:none">
+    <span id="userEmail"></span>
+    <button id="logoutBtn">登出</button>
+  </div>
   <header>
     <h1>莊子逸 健康指標監測</h1>
     <div class="meta">
@@ -200,7 +228,6 @@
       <div class="field"><label>口腔檢查日期</label><input type="date" id="dental"></div>
     </div>
   </section>
-</div>
 
 <div class="modal" id="reportModal">
   <div class="modal-content">
@@ -241,11 +268,14 @@
   <button class="delete-day" id="deleteBtn" style="display:none">刪除當天紀錄</button>
   <button class="cancel" id="cancelBtn" style="display:none">取消編輯</button>
 </div>
+</div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB0mVp2cUMeN5q9_EBuGrKLiGW5bPEii1o",
@@ -258,6 +288,38 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const COL = collection(db, "records");
+const auth = getAuth(app);
+
+const $auth = id => document.getElementById(id);
+const authGate = $auth("authGate"), mainWrap = $auth("mainWrap"), authErr = $auth("authError");
+const userBar = $auth("userBar"), userEmail = $auth("userEmail");
+
+onAuthStateChanged(auth, u => {
+  if (u) {
+    authGate.classList.add("hidden");
+    mainWrap.classList.remove("hidden");
+    userBar.style.display = "flex";
+    userEmail.textContent = u.email || u.uid;
+    setTodayDate();
+    initCalendarToToday();
+    loadRecords();
+  } else {
+    authGate.classList.remove("hidden");
+    mainWrap.classList.add("hidden");
+    userBar.style.display = "none";
+  }
+});
+
+$auth("googleLoginBtn").onclick = async () => {
+  authErr.textContent = "";
+  try {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  } catch (e) {
+    authErr.textContent = "登入失敗：" + (e.code || e.message);
+  }
+};
+
+$auth("logoutBtn").onclick = () => signOut(auth);
 
 const HEIGHT_M = 1.71;
 const Z = {
@@ -614,10 +676,7 @@ window.addEventListener('click', (e) => {
   if (e.target === $('reportModal')) closeReportModal();
 });
 
-// 初始化載入
-setTodayDate();
-initCalendarToToday();
-loadRecords();
+// 初始化載入（改為登入成功後才執行，見上方 onAuthStateChanged）
 </script>
 </body>
 </html>
